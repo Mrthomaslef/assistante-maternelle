@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>AssMat — Calculateur & Paie Assistante Maternelle</title>
+    <meta name="theme-color" content="#4f46e5" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="AssMat" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+  </head>
+  <body class="bg-slate-100 text-slate-900 antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  
+<!-- Global Mobile Pull-to-Refresh (Drag vers le bas) -->
+<style>
+  @media (hover: none) and (pointer: coarse) {
+    html, body { overscroll-behavior-y: contain; }
+  }
+  #global-ptr-bar {
+    position: fixed;
+    top: env(safe-area-inset-top, 0px);
+    left: 0;
+    right: 0;
+    height: 0px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 99999;
+    pointer-events: none;
+    opacity: 0;
+    transition: height 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+  }
+  #global-ptr-bar.ptr-dragging { transition: none; }
+  #global-ptr-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 8px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: #F8FAFC;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  @keyframes globalPtrSpin { to { transform: rotate(360deg); } }
+  .global-ptr-spin { animation: globalPtrSpin 0.8s linear infinite; }
+</style>
+<div id="global-ptr-bar">
+  <div id="global-ptr-pill">
+    <svg id="global-ptr-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="transition: transform 0.15s ease;">
+      <path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/>
+    </svg>
+  </div>
+</div>
+<script>
+(function() {
+  if (window.__GLOBAL_PTR_INIT__) return;
+  window.__GLOBAL_PTR_INIT__ = true;
+  function setupPTR() {
+    var bar = document.getElementById("global-ptr-bar");
+    var icon = document.getElementById("global-ptr-icon");
+    if (!bar || !icon) return;
+    var THRESHOLD = 66, MAX_PULL = 110;
+    var startY = 0, pull = 0, pulling = false, refreshing = false;
+    function isAtTop() {
+      return (window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0) <= 2;
+    }
+    function onStart(y) {
+      if (refreshing || !isAtTop()) return;
+      startY = y; pull = 0; pulling = true;
+    }
+    function onMove(y, ev) {
+      if (!pulling || refreshing) return;
+      var delta = y - startY;
+      if (delta <= 0 || !isAtTop()) {
+        if (pull > 0) { bar.style.height = "0px"; bar.style.opacity = "0"; pull = 0; }
+        return;
+      }
+      pull = Math.min(MAX_PULL, Math.pow(delta, 0.82) * 1.55);
+      if (pull > 8 && ev && ev.cancelable) ev.preventDefault();
+      bar.classList.add("ptr-dragging");
+      bar.style.height = pull + "px";
+      bar.style.opacity = String(Math.min(1, pull / (THRESHOLD * 0.85)));
+      icon.style.transform = "rotate(" + Math.round(Math.min(1, pull / THRESHOLD) * 270) + "deg)";
+    }
+    function onEnd() {
+      if (!pulling || refreshing) return;
+      pulling = false;
+      bar.classList.remove("ptr-dragging");
+      if (pull >= THRESHOLD) {
+        refreshing = true;
+        bar.style.height = "54px";
+        bar.style.opacity = "1";
+        icon.style.transform = "rotate(0deg)";
+        icon.classList.add("global-ptr-spin");
+        if (navigator.vibrate) navigator.vibrate(12);
+        setTimeout(function() { window.location.reload(); }, 350);
+      } else {
+        bar.style.height = "0px";
+        bar.style.opacity = "0";
+      }
+      pull = 0;
+    }
+    window.addEventListener("touchstart", function(e) { if (e.touches.length === 1) onStart(e.touches[0].clientY); }, { passive: true });
+    window.addEventListener("touchmove", function(e) { if (e.touches.length === 1) onMove(e.touches[0].clientY, e); }, { passive: false });
+    window.addEventListener("touchend", onEnd, { passive: true });
+    window.addEventListener("touchcancel", onEnd, { passive: true });
+    window.addEventListener("mousedown", function(e) {
+      if (e.button === 0 && !["INPUT", "BUTTON", "A", "SELECT", "TEXTAREA"].includes((e.target && e.target.tagName) || "")) onStart(e.clientY);
+    });
+    window.addEventListener("mousemove", function(e) { if (pulling) onMove(e.clientY, null); });
+    window.addEventListener("mouseup", onEnd);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", setupPTR);
+  else setupPTR();
+})();
+</script>
+
+</body>
+</html>
